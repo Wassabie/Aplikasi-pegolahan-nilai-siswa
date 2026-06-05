@@ -3,6 +3,8 @@ from tkinter import ttk, messagebox
 from database import koneksi_database
 from fungsi import validasi_nilai
 from models import Siswa, Nilai
+import csv
+from tkinter import filedialog
 
 
 class App:
@@ -95,10 +97,12 @@ class App:
 
         if role == "admin":
             self.sidebar_button(sidebar, "Data Siswa", self.page_siswa)
+            self.sidebar_button(sidebar, "Data Guru", self.page_guru)
             self.sidebar_button(sidebar, "Input Nilai", self.page_nilai)
             self.sidebar_button(sidebar, "Laporan Nilai", self.page_laporan)
 
         elif role == "guru":
+            self.sidebar_button(sidebar, "Data Siswa", self.page_siswa)
             self.sidebar_button(sidebar, "Input Nilai", self.page_nilai)
             self.sidebar_button(sidebar, "Laporan Nilai", self.page_laporan)
 
@@ -110,7 +114,7 @@ class App:
         if role == "admin":
             self.page_siswa()
         elif role == "guru":
-            self.page_nilai()
+            self.page_siswa()
         else:
             self.page_nilai_pribadi()
 
@@ -142,6 +146,226 @@ class App:
         ).pack(anchor="w", padx=30, pady=(25, 10))
 
     # =========================
+    # PAGE DATA GURU
+    # =========================
+    
+    def page_guru(self):
+        self.clear_content()
+        self.title("Data Guru")
+
+        table_frame = tk.Frame(self.content, bg="white")
+        table_frame.pack(fill="both", expand=True, padx=30, pady=10)
+
+        columns = ("id_guru", "nama_guru", "mapel")
+
+        table = ttk.Treeview(
+            table_frame,
+            columns=columns,
+            show="headings"
+        )
+
+        table.heading("id_guru", text="ID Guru")
+        table.heading("nama_guru", text="Nama Guru")
+        table.heading("mapel", text="Mata Pelajaran")
+
+        table.column("id_guru", width=120)
+        table.column("nama_guru", width=250)
+        table.column("mapel", width=200)
+
+        table.pack(fill="both", expand=True)
+
+        db = koneksi_database()
+        cursor = db.cursor()
+
+        cursor.execute("""
+            SELECT id_guru,
+                nama_guru,
+                mata_pelajaran
+            FROM guru
+        """)
+
+        data = cursor.fetchall()
+
+        for item in data:
+            table.insert("", "end", values=item)
+
+        cursor.close()
+        db.close()
+    
+    def page_guru(self):
+        self.clear_content()
+        self.title("Data Guru")
+
+        form = tk.Frame(self.content, bg="white", padx=20, pady=20)
+        form.pack(fill="x", padx=30, pady=10)
+
+        tk.Label(form, text="ID Guru", bg="white").grid(row=0, column=0, sticky="w")
+        tk.Label(form, text="Nama Guru", bg="white").grid(row=0, column=1, sticky="w")
+        tk.Label(form, text="Mata Pelajaran", bg="white").grid(row=0, column=2, sticky="w")
+
+        self.id_guru_entry = tk.Entry(form, width=25)
+        self.nama_guru_entry = tk.Entry(form, width=30)
+        self.mapel_entry = tk.Entry(form, width=25)
+
+        self.id_guru_entry.grid(row=1, column=0, padx=5, pady=8)
+        self.nama_guru_entry.grid(row=1, column=1, padx=5, pady=8)
+        self.mapel_entry.grid(row=1, column=2, padx=5, pady=8)
+
+        tk.Button(form, text="Tambah", bg="#16a34a", fg="white", command=self.tambah_guru).grid(row=1, column=3, padx=5)
+        tk.Button(form, text="Update", bg="#2563eb", fg="white", command=self.update_guru).grid(row=1, column=4, padx=5)
+        tk.Button(form, text="Hapus", bg="#dc2626", fg="white", command=self.hapus_guru).grid(row=1, column=5, padx=5)
+        tk.Button(form, text="Reset", bg="#64748b", fg="white", command=self.reset_form_guru).grid(row=1, column=6, padx=5)
+
+        table_frame = tk.Frame(self.content, bg="white")
+        table_frame.pack(fill="both", expand=True, padx=30, pady=10)
+
+        columns = ("id_guru", "nama_guru", "mata_pelajaran")
+        self.table_guru = ttk.Treeview(table_frame, columns=columns, show="headings")
+
+        self.table_guru.heading("id_guru", text="ID Guru")
+        self.table_guru.heading("nama_guru", text="Nama Guru")
+        self.table_guru.heading("mata_pelajaran", text="Mata Pelajaran")
+
+        self.table_guru.column("id_guru", width=120)
+        self.table_guru.column("nama_guru", width=250)
+        self.table_guru.column("mata_pelajaran", width=200)
+
+        self.table_guru.pack(fill="both", expand=True)
+        self.table_guru.bind("<ButtonRelease-1>", self.select_guru)
+
+        self.load_guru()
+    
+    def tambah_guru(self):
+        id_guru = self.id_guru_entry.get()
+        nama_guru = self.nama_guru_entry.get()
+        mata_pelajaran = self.mapel_entry.get()
+
+        if id_guru == "" or nama_guru == "" or mata_pelajaran == "":
+            messagebox.showwarning("Peringatan", "Semua field harus diisi.")
+            return
+
+        try:
+            db = koneksi_database()
+            cursor = db.cursor()
+
+            cursor.execute(
+                "INSERT INTO guru (id_guru, nama_guru, mata_pelajaran) VALUES (%s, %s, %s)",
+                (id_guru, nama_guru, mata_pelajaran)
+            )
+
+            db.commit()
+            cursor.close()
+            db.close()
+
+            messagebox.showinfo("Berhasil", "Data guru berhasil ditambahkan.")
+            self.reset_form_guru()
+            self.load_guru()
+
+        except Exception as e:
+            messagebox.showerror("Error", str(e))
+
+
+    def load_guru(self):
+        for row in self.table_guru.get_children():
+            self.table_guru.delete(row)
+
+        db = koneksi_database()
+        cursor = db.cursor()
+
+        cursor.execute("SELECT id_guru, nama_guru, mata_pelajaran FROM guru")
+        data = cursor.fetchall()
+
+        for item in data:
+            self.table_guru.insert("", "end", values=item)
+
+        cursor.close()
+        db.close()
+
+
+    def select_guru(self, event):
+        selected = self.table_guru.focus()
+
+        if selected:
+            values = self.table_guru.item(selected, "values")
+
+            self.id_guru_entry.delete(0, tk.END)
+            self.nama_guru_entry.delete(0, tk.END)
+            self.mapel_entry.delete(0, tk.END)
+
+            self.id_guru_entry.insert(0, values[0])
+            self.nama_guru_entry.insert(0, values[1])
+            self.mapel_entry.insert(0, values[2])
+
+
+    def update_guru(self):
+        id_guru = self.id_guru_entry.get()
+        nama_guru = self.nama_guru_entry.get()
+        mata_pelajaran = self.mapel_entry.get()
+
+        if id_guru == "":
+            messagebox.showwarning("Peringatan", "Pilih data guru terlebih dahulu.")
+            return
+
+        try:
+            db = koneksi_database()
+            cursor = db.cursor()
+
+            cursor.execute(
+                "UPDATE guru SET nama_guru=%s, mata_pelajaran=%s WHERE id_guru=%s",
+                (nama_guru, mata_pelajaran, id_guru)
+            )
+
+            db.commit()
+            cursor.close()
+            db.close()
+
+            messagebox.showinfo("Berhasil", "Data guru berhasil diupdate.")
+            self.reset_form_guru()
+            self.load_guru()
+
+        except Exception as e:
+            messagebox.showerror("Error", str(e))
+
+
+    def hapus_guru(self):
+        id_guru = self.id_guru_entry.get()
+
+        if id_guru == "":
+            messagebox.showwarning("Peringatan", "Pilih data guru terlebih dahulu.")
+            return
+
+        konfirmasi = messagebox.askyesno(
+            "Konfirmasi",
+            "Yakin ingin menghapus data guru ini?"
+        )
+
+        if not konfirmasi:
+            return
+
+        try:
+            db = koneksi_database()
+            cursor = db.cursor()
+
+            cursor.execute("DELETE FROM guru WHERE id_guru=%s", (id_guru,))
+
+            db.commit()
+            cursor.close()
+            db.close()
+
+            messagebox.showinfo("Berhasil", "Data guru berhasil dihapus.")
+            self.reset_form_guru()
+            self.load_guru()
+
+        except Exception as e:
+            messagebox.showerror("Error", str(e))
+
+
+    def reset_form_guru(self):
+        self.id_guru_entry.delete(0, tk.END)
+        self.nama_guru_entry.delete(0, tk.END)
+        self.mapel_entry.delete(0, tk.END)
+
+    # =========================
     # PAGE DATA SISWA
     # =========================
 
@@ -164,10 +388,15 @@ class App:
         self.nama_entry.grid(row=1, column=1, padx=5, pady=8)
         self.kelas_entry.grid(row=1, column=2, padx=5, pady=8)
 
-        tk.Button(form, text="Tambah", bg="#16a34a", fg="white", command=self.tambah_siswa).grid(row=1, column=3, padx=5)
-        tk.Button(form, text="Update", bg="#2563eb", fg="white", command=self.update_siswa).grid(row=1, column=4, padx=5)
-        tk.Button(form, text="Hapus", bg="#dc2626", fg="white", command=self.hapus_siswa).grid(row=1, column=5, padx=5)
-        tk.Button(form, text="Reset", bg="#64748b", fg="white", command=self.reset_form_siswa).grid(row=1, column=6, padx=5)
+        if self.role == "admin":
+            tk.Button(form, text="Tambah", bg="#16a34a", fg="white", command=self.tambah_siswa).grid(row=1, column=3, padx=5)
+            tk.Button(form, text="Update", bg="#2563eb", fg="white", command=self.update_siswa).grid(row=1, column=4, padx=5)
+            tk.Button(form, text="Hapus", bg="#dc2626", fg="white", command=self.hapus_siswa).grid(row=1, column=5, padx=5)
+            tk.Button(form, text="Reset", bg="#64748b", fg="white", command=self.reset_form_siswa).grid(row=1, column=6, padx=5)
+        else:
+            self.nis_entry.config(state="disabled")
+            self.nama_entry.config(state="disabled")
+            self.kelas_entry.config(state="disabled")
 
         table_frame = tk.Frame(self.content, bg="white")
         table_frame.pack(fill="both", expand=True, padx=30, pady=10)
@@ -229,6 +458,8 @@ class App:
         db.close()
 
     def select_siswa(self, event):
+        if self.role != "admin":
+            return
         selected = self.table_siswa.focus()
         if selected:
             values = self.table_siswa.item(selected, "values")
@@ -402,6 +633,14 @@ class App:
         for col, text in headings.items():
             table.heading(col, text=text)
             table.column(col, width=120)
+        
+        tk.Button(
+            self.content,
+            text="Unduh Laporan CSV",
+            bg="#16a34a",
+            fg="white",
+            command=self.unduh_laporan_csv
+        ).pack(anchor="e", padx=30, pady=5)
 
         table.pack(fill="both", expand=True)
 
@@ -425,6 +664,57 @@ class App:
 
         cursor.close()
         db.close()
+    def unduh_laporan_csv(self):
+        try:
+            db = koneksi_database()
+            cursor = db.cursor()
+
+            cursor.execute(
+                """
+                SELECT siswa.nis, siswa.nama_siswa, siswa.kelas,
+                    nilai.nilai_tugas, nilai.nilai_uts, nilai.nilai_uas,
+                    nilai.nilai_akhir, nilai.status
+                FROM siswa
+                JOIN nilai ON siswa.nis = nilai.nis
+                """
+            )
+
+            data = cursor.fetchall()
+
+            cursor.close()
+            db.close()
+
+            if len(data) == 0:
+                messagebox.showwarning("Peringatan", "Belum ada data nilai untuk diunduh.")
+                return
+
+            file_path = filedialog.asksaveasfilename(
+                defaultextension=".csv",
+                filetypes=[("CSV File", "*.csv")],
+                title="Simpan Laporan Nilai"
+            )
+
+            if file_path:
+                with open(file_path, mode="w", newline="", encoding="utf-8") as file:
+                    writer = csv.writer(file)
+
+                    writer.writerow([
+                        "NIS",
+                        "Nama Siswa",
+                        "Kelas",
+                        "Nilai Tugas",
+                        "Nilai UTS",
+                        "Nilai UAS",
+                        "Nilai Akhir",
+                        "Status"
+                    ])
+
+                    writer.writerows(data)
+
+                messagebox.showinfo("Berhasil", "Laporan nilai berhasil diunduh.")
+
+        except Exception as e:
+            messagebox.showerror("Error", str(e))
 
     # =========================
     # PAGE NILAI PRIBADI
